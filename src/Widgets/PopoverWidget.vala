@@ -281,7 +281,7 @@ public class Power.Widgets.PopoverWidget : Gtk.Box {
 
                 lock_proxy.lock ();
             } catch (Error e) {
-                warning ("Failed to lock screen: %s", e.message);
+                show_action_error (_("Could Not Lock Screen"), e.message);
             }
         }
 
@@ -290,7 +290,7 @@ public class Power.Widgets.PopoverWidget : Gtk.Box {
 
             var seat_path = Environment.get_variable ("XDG_SEAT_PATH");
             if (seat_path == null) {
-                warning ("Failed to switch user: XDG_SEAT_PATH is unset");
+                show_action_error (_("Could Not Switch Users"), "XDG_SEAT_PATH is unset");
                 return;
             }
 
@@ -303,7 +303,7 @@ public class Power.Widgets.PopoverWidget : Gtk.Box {
 
                 display_manager_proxy.switch_to_greeter ();
             } catch (Error e) {
-                warning ("Failed to switch user: %s", e.message);
+                show_action_error (_("Could Not Switch Users"), e.message);
             }
         }
 
@@ -318,9 +318,11 @@ public class Power.Widgets.PopoverWidget : Gtk.Box {
                 var can_suspend = login_proxy.can_suspend ();
                 if (can_suspend == "yes" || can_suspend == "challenge") {
                     login_proxy.suspend (true);
+                } else {
+                    show_action_error (_("Sleep Is Not Available"), can_suspend);
                 }
             } catch (Error e) {
-                warning ("Failed to sleep: %s", e.message);
+                show_action_error (_("Could Not Put Computer to Sleep"), e.message);
             }
         }
 
@@ -334,7 +336,7 @@ public class Power.Widgets.PopoverWidget : Gtk.Box {
 
                 session_proxy.logout (0);
             } catch (Error e) {
-                warning ("Failed to show log out confirmation: %s", e.message);
+                show_action_error (_("Could Not Show Log Out Confirmation"), e.message);
             }
         }
 
@@ -348,7 +350,7 @@ public class Power.Widgets.PopoverWidget : Gtk.Box {
 
                 session_proxy.reboot ();
             } catch (Error e) {
-                warning ("Failed to show restart confirmation: %s", e.message);
+                show_action_error (_("Could Not Show Restart Confirmation"), e.message);
             }
         }
 
@@ -362,7 +364,27 @@ public class Power.Widgets.PopoverWidget : Gtk.Box {
 
                 session_proxy.shutdown ();
             } catch (Error e) {
-                warning ("Failed to show shut down confirmation: %s", e.message);
+                show_action_error (_("Could Not Show Shut Down Confirmation"), e.message);
+            }
+        }
+
+        private void show_action_error (string title, string details) {
+            warning ("%s: %s", title, details);
+
+            var notification = new Notify.Notification (
+                title,
+                _("Try again from the power menu. Nothing was changed."),
+                "dialog-warning-symbolic"
+            );
+            notification.set_hint (
+                "x-canonical-private-synchronous",
+                new Variant.string ("indicator-power-session-action")
+            );
+
+            try {
+                notification.show ();
+            } catch (Error e) {
+                warning ("Unable to show power action error notification: %s", e.message);
             }
         }
     }
