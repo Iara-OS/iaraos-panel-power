@@ -18,6 +18,29 @@
  */
 
 public class Power.Widgets.PopoverWidget : Gtk.Box {
+    [DBus (name = "org.freedesktop.ScreenSaver")]
+    private interface LockObject : Object {
+        public abstract void lock () throws GLib.Error;
+    }
+
+    [DBus (name = "org.gnome.SessionManager")]
+    private interface SessionManagerObject : Object {
+        public abstract void logout (uint mode) throws GLib.Error;
+        public abstract void reboot () throws GLib.Error;
+        public abstract void shutdown () throws GLib.Error;
+    }
+
+    [DBus (name = "org.freedesktop.login1.Manager")]
+    private interface LoginManagerObject : Object {
+        public abstract void suspend (bool interactive) throws GLib.Error;
+        public abstract string can_suspend () throws GLib.Error;
+    }
+
+    [DBus (name = "org.freedesktop.DisplayManager.Seat")]
+    private interface DisplayManagerSeatObject : Object {
+        public abstract void switch_to_greeter () throws GLib.Error;
+    }
+
     public bool is_in_session { get; construct; default = false; }
 
     private static Services.DeviceManager dm;
@@ -85,6 +108,13 @@ public class Power.Widgets.PopoverWidget : Gtk.Box {
             margin_bottom = 3
         };
 
+        var session_actions_separator = new Gtk.Separator (Gtk.Orientation.HORIZONTAL) {
+            margin_top = 3,
+            margin_bottom = 3
+        };
+
+        var session_actions = new SessionActions ();
+
         var show_settings_button = new Wingpanel.PopoverMenuItem () {
             margin_bottom = 3,
             text = _("Power Settings…")
@@ -107,6 +137,8 @@ public class Power.Widgets.PopoverWidget : Gtk.Box {
 
         if (is_in_session) {
             append (last_separator_revealer);
+            append (session_actions);
+            append (session_actions_separator);
             append (show_settings_button);
         }
 
@@ -148,5 +180,166 @@ public class Power.Widgets.PopoverWidget : Gtk.Box {
 
     private void update_device_separator_revealer () {
         device_separator_revealer.reveal_child = dm.backlight.present && dm.has_battery;
+    }
+
+    private class SessionActions : Gtk.Grid {
+        construct {
+            column_homogeneous = true;
+            column_spacing = 3;
+            margin_start = 6;
+            margin_end = 6;
+            margin_top = 3;
+            margin_bottom = 3;
+            row_spacing = 3;
+
+            var lock_button = create_action_button ("system-lock-screen-symbolic", _("Lock"));
+            lock_button.clicked.connect (lock_screen);
+
+            var switch_user_button = create_action_button ("system-switch-user-symbolic", _("Switch User"));
+            switch_user_button.clicked.connect (switch_user);
+
+            var sleep_button = create_action_button ("system-suspend-symbolic", _("Sleep"));
+            sleep_button.clicked.connect (suspend);
+
+            var log_out_button = create_action_button ("system-log-out-symbolic", _("Log Out"));
+            log_out_button.clicked.connect (log_out);
+
+            var restart_button = create_action_button ("system-restart-symbolic", _("Restart"));
+            restart_button.clicked.connect (restart);
+
+            var shut_down_button = create_action_button ("system-shutdown-symbolic", _("Shut Down"));
+            shut_down_button.clicked.connect (shut_down);
+
+            attach (lock_button, 0, 0, 1, 1);
+            attach (switch_user_button, 1, 0, 1, 1);
+            attach (sleep_button, 0, 1, 1, 1);
+            attach (log_out_button, 1, 1, 1, 1);
+            attach (restart_button, 0, 2, 1, 1);
+            attach (shut_down_button, 1, 2, 1, 1);
+        }
+
+        private Gtk.Button create_action_button (string icon_name, string label) {
+            var image = new Gtk.Image.from_icon_name (icon_name) {
+                pixel_size = 16
+            };
+
+            var label_widget = new Gtk.Label (label) {
+                ellipsize = END,
+                max_width_chars = 12
+            };
+
+            var box = new Gtk.Box (VERTICAL, 3) {
+                margin_top = 3,
+                margin_bottom = 3,
+                margin_start = 3,
+                margin_end = 3
+            };
+            box.append (image);
+            box.append (label_widget);
+
+            var button = new Gtk.Button () {
+                child = box,
+                hexpand = true,
+                tooltip_text = label
+            };
+            button.get_style_context ().add_class ("flat");
+
+            return button;
+        }
+
+        private void lock_screen () {
+            try {
+                var lock_proxy = Bus.get_proxy_sync<LockObject> (
+                    BusType.SESSION,
+                    "org.freedesktop.ScreenSaver",
+                    "/org/freedesktop/ScreenSaver"
+                );
+
+                lock_proxy.lock ();
+            } catch (Error e) {
+                warning ("Failed to lock screen: %s", e.message);
+            }
+        }
+
+        private void switch_user () {
+            lock_screen ();
+
+            var seat_path = Environment.get_variable ("XDG_SEAT_PATH");
+            if (seat_path == null) {
+                warning ("Failed to switch user: XDG_SEAT_PATH is unset");
+                return;
+            }
+
+            try {
+                var display_manager_proxy = Bus.get_proxy_sync<DisplayManagerSeatObject> (
+                    BusType.SYSTEM,
+                    "org.freedesktop.DisplayManager",
+                    seat_path
+                );
+
+                display_manager_proxy.switch_to_greeter ();
+            } catch (Error e) {
+                warning ("Failed to switch user: %s", e.message);
+            }
+        }
+
+        private void suspend () {
+            try {
+                var login_proxy = Bus.get_proxy_sync<LoginManagerObject> (
+                    BusType.SYSTEM,
+                    "org.freedesktop.login1",
+                    "/org/freedesktop/login1"
+                );
+
+                var can_suspend = login_proxy.can_suspend ();
+                if (can_suspend == "yes" || can_suspend == "challenge") {
+                    login_proxy.suspend (true);
+                }
+            } catch (Error e) {
+                warning ("Failed to sleep: %s", e.message);
+            }
+        }
+
+        private void log_out () {
+            try {
+                var session_proxy = Bus.get_proxy_sync<SessionManagerObject> (
+                    BusType.SESSION,
+                    "org.gnome.SessionManager",
+                    "/org/gnome/SessionManager"
+                );
+
+                session_proxy.logout (0);
+            } catch (Error e) {
+                warning ("Failed to show log out confirmation: %s", e.message);
+            }
+        }
+
+        private void restart () {
+            try {
+                var session_proxy = Bus.get_proxy_sync<SessionManagerObject> (
+                    BusType.SESSION,
+                    "org.gnome.SessionManager",
+                    "/org/gnome/SessionManager"
+                );
+
+                session_proxy.reboot ();
+            } catch (Error e) {
+                warning ("Failed to show restart confirmation: %s", e.message);
+            }
+        }
+
+        private void shut_down () {
+            try {
+                var session_proxy = Bus.get_proxy_sync<SessionManagerObject> (
+                    BusType.SESSION,
+                    "org.gnome.SessionManager",
+                    "/org/gnome/SessionManager"
+                );
+
+                session_proxy.shutdown ();
+            } catch (Error e) {
+                warning ("Failed to show shut down confirmation: %s", e.message);
+            }
+        }
     }
 }
