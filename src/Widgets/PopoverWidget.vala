@@ -376,6 +376,17 @@ public class Power.Widgets.PopoverWidget : Gtk.Box {
                 _("Try again from the power menu. Nothing was changed."),
                 "dialog-warning-symbolic"
             );
+            notification.add_action (
+                "open-power-settings",
+                _("Open Power Settings"),
+                (notification, action) => {
+                    try {
+                        AppInfo.launch_default_for_uri ("settings://power", null);
+                    } catch (Error e) {
+                        warning ("Failed to open power settings from error notification: %s", e.message);
+                    }
+                }
+            );
             notification.set_hint (
                 "x-canonical-private-synchronous",
                 new Variant.string ("indicator-power-session-action")
