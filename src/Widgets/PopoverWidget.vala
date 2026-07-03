@@ -192,22 +192,46 @@ public class Power.Widgets.PopoverWidget : Gtk.Box {
             margin_bottom = 3;
             row_spacing = 3;
 
-            var lock_button = create_action_button ("system-lock-screen-symbolic", _("Lock"));
+            var lock_button = create_action_button (
+                "system-lock-screen-symbolic",
+                _("Lock"),
+                _("Lock the screen without ending your session")
+            );
             lock_button.clicked.connect (lock_screen);
 
-            var switch_user_button = create_action_button ("system-switch-user-symbolic", _("Switch User"));
+            var switch_user_button = create_action_button (
+                "system-switch-user-symbolic",
+                _("Switch User"),
+                _("Lock the screen and show the user list")
+            );
             switch_user_button.clicked.connect (switch_user);
 
-            var sleep_button = create_action_button ("system-suspend-symbolic", _("Sleep"));
+            var sleep_button = create_action_button (
+                "system-suspend-symbolic",
+                _("Sleep"),
+                _("Put the computer to sleep")
+            );
             sleep_button.clicked.connect (suspend);
 
-            var log_out_button = create_action_button ("system-log-out-symbolic", _("Log Out"));
+            var log_out_button = create_action_button (
+                "system-log-out-symbolic",
+                _("Log Out…"),
+                _("Ask before closing apps and ending your session")
+            );
             log_out_button.clicked.connect (log_out);
 
-            var restart_button = create_action_button ("system-restart-symbolic", _("Restart"));
+            var restart_button = create_action_button (
+                "system-restart-symbolic",
+                _("Restart…"),
+                _("Ask before closing apps and restarting the computer")
+            );
             restart_button.clicked.connect (restart);
 
-            var shut_down_button = create_action_button ("system-shutdown-symbolic", _("Shut Down"));
+            var shut_down_button = create_action_button (
+                "system-shutdown-symbolic",
+                _("Shut Down…"),
+                _("Ask before closing apps and turning off the computer")
+            );
             shut_down_button.clicked.connect (shut_down);
 
             attach (lock_button, 0, 0, 1, 1);
@@ -218,7 +242,7 @@ public class Power.Widgets.PopoverWidget : Gtk.Box {
             attach (shut_down_button, 1, 2, 1, 1);
         }
 
-        private Gtk.Button create_action_button (string icon_name, string label) {
+        private Gtk.Button create_action_button (string icon_name, string label, string tooltip) {
             var image = new Gtk.Image.from_icon_name (icon_name) {
                 pixel_size = 16
             };
@@ -240,7 +264,7 @@ public class Power.Widgets.PopoverWidget : Gtk.Box {
             var button = new Gtk.Button () {
                 child = box,
                 hexpand = true,
-                tooltip_text = label
+                tooltip_text = tooltip
             };
             button.get_style_context ().add_class ("flat");
 
